@@ -168,7 +168,7 @@ const Login = () => {
                 Access your SonaTTG dashboard securely
               </CardDescription>
             </CardHeader>
-            <CardContent className="px-8 pb-12">
+            <CardContent className="px-5 sm:px-8 pb-10 sm:pb-12">
               <form onSubmit={handleLogin} className="space-y-6">
                 <div className="space-y-2">
                   <Label htmlFor="email" className="text-sm font-semibold text-slate-700 dark:text-slate-200 ml-1">
@@ -224,38 +224,38 @@ const Login = () => {
                 </Button>
               </form>
 
-              <div className="mt-10 grid grid-cols-3 gap-3 pt-8 border-t border-slate-100 dark:border-indigo-500/15">
+              <div className="mt-8 sm:mt-10 grid grid-cols-3 gap-2 sm:gap-3 pt-6 sm:pt-8 border-t border-slate-100 dark:border-indigo-500/15">
                 <div 
-                  className="flex flex-col items-center gap-2 group cursor-pointer transition-all duration-300 hover:scale-105"
+                  className="flex flex-col items-center gap-2 group cursor-pointer transition-all duration-200 hover:scale-105 active:scale-[0.96]"
                   onClick={() => {
                     setEmail("super admin");
                     setPassword("super admin");
                     toast.info("Super Admin credentials filled: super admin / super admin");
                   }}
                 >
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#141c33] text-slate-500 dark:text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 shadow-sm border border-slate-100 dark:border-indigo-500/20">
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#141c33] text-slate-500 dark:text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-200 shadow-sm border border-slate-100 dark:border-indigo-500/20">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-indigo-300 uppercase tracking-wider text-center transition-colors">Super Admin</span>
                 </div>
                 <div 
-                  className="flex flex-col items-center gap-2 group cursor-pointer transition-all duration-300 hover:scale-105"
+                  className="flex flex-col items-center gap-2 group cursor-pointer transition-all duration-200 hover:scale-105 active:scale-[0.96]"
                   onClick={() => {
                     setEmail("admin");
                     setPassword("admin");
                     toast.info("Admin credentials filled: admin / admin");
                   }}
                 >
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#141c33] text-slate-500 dark:text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 shadow-sm border border-slate-100 dark:border-indigo-500/20">
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#141c33] text-slate-500 dark:text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-200 shadow-sm border border-slate-100 dark:border-indigo-500/20">
                     <Building2 className="w-5 h-5" />
                   </div>
                   <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 uppercase tracking-wider text-center transition-colors">Admin</span>
                 </div>
                 <div 
-                  className="flex flex-col items-center gap-2 group cursor-pointer transition-all duration-300 hover:scale-105"
+                  className="flex flex-col items-center gap-2 group cursor-pointer transition-all duration-200 hover:scale-105 active:scale-[0.96]"
                   onClick={() => toast.info("Faculty: enter your email as both username and password")}
                 >
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#141c33] text-slate-500 dark:text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 shadow-sm border border-slate-100 dark:border-indigo-500/20">
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#141c33] text-slate-500 dark:text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-200 shadow-sm border border-slate-100 dark:border-indigo-500/20">
                     <School className="w-5 h-5" />
                   </div>
                   <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 uppercase tracking-wider text-center transition-colors">Faculty</span>

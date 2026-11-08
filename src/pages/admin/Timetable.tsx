@@ -940,14 +940,14 @@ function Timetable() {
                         return (
                           <div
                             key={i}
-                            className={`flex items-center justify-between p-5 bg-card/40 hover:bg-muted/30 transition-all ${
+                            className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 gap-3 bg-card/40 hover:bg-muted/30 transition-all ${
                               editable ? 'cursor-pointer hover:shadow-md' : ''
                             } ${cellSelected ? 'ring-2 ring-amber-400 bg-amber-50 shadow-md' : ''}`}
                             onClick={() => handleCellClick(dayIdx, i)}
                             onContextMenu={(e) => handleCellRightClick(e, dayIdx, i)}
                           >
-                            <div className="flex flex-col gap-1.5 flex-1 pr-4">
-                              <div className="flex items-center gap-3">
+                            <div className="flex flex-col gap-1.5 flex-1 min-w-0 pr-0 sm:pr-4">
+                              <div className="flex items-center gap-2.5 flex-wrap">
                                 <span className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/50 dark:border-indigo-800/40 px-2 py-0.5 rounded-full uppercase tracking-wider">{label}</span>
                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{time}</span>
                                 {cellSelected && (
@@ -956,12 +956,12 @@ function Timetable() {
                                   </span>
                                 )}
                               </div>
-                              <span className={`text-base font-bold tracking-tight ${isOpenElective ? 'text-purple-700' : 'text-slate-900'}`}>{formatCellContent(cell)}</span>
+                              <span className={`text-sm sm:text-base font-bold tracking-tight break-words ${isOpenElective ? 'text-purple-700' : 'text-slate-900 dark:text-slate-100'}`}>{formatCellContent(cell)}</span>
                             </div>
                             {staff && (
-                              <div className="flex flex-col items-end gap-1">
+                              <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
                                 <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-900/60 dark:text-slate-400">Staff In-Charge</span>
-                                <div className="text-sm font-semibold text-indigo-950 dark:text-slate-200 bg-indigo-50/70 dark:bg-slate-800 px-3 py-1 rounded-lg border border-indigo-100 dark:border-slate-700 shadow-sm">{staff}</div>
+                                <div className="text-xs sm:text-sm font-semibold text-indigo-950 dark:text-slate-200 bg-indigo-50/70 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-indigo-100 dark:border-slate-700 shadow-xs">{staff}</div>
                               </div>
                             )}
                           </div>

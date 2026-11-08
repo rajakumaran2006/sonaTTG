@@ -98,6 +98,12 @@
 
     /* Extras */
     --gradient-primary: linear-gradient(135deg, hsl(246 80% 59%), hsl(265 85% 62%));
+
+    /* Custom Animation Curves (Emil Kowalski Design Engineering Tokens) */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .dark {
@@ -144,6 +150,12 @@
     --sidebar-ring: 239 84% 67%;
 
     --gradient-primary: linear-gradient(135deg, hsl(239 84% 67%), hsl(258 90% 66%));
+
+    /* Custom Animation Curves (Emil Kowalski Design Engineering Tokens) */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
@@ -334,6 +346,58 @@
 
 .animate-slide-in-right {
   animation: slideInRight 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Emil Kowalski Design Engineering & Micro-Interactions
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Tactile press response for all buttons and interactive triggers */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+.btn,
+.pressable {
+  transition: transform 160ms var(--ease-out),
+              background-color 150ms ease,
+              border-color 150ms ease,
+              box-shadow 150ms ease,
+              opacity 150ms ease,
+              color 150ms ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active,
+.btn:active,
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Origin-aware popovers, dropdowns, and selects: scale out of their triggers */
+[data-radix-popper-content-wrapper] {
+  transform-origin: var(--radix-popper-transform-origin, center);
+}
+
+/* Tabular numbers to avoid layout jitter / jump when numbers update */
+.tabular-nums,
+[data-tabular-nums="true"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth momentum touch scrolling for tables and grids */
+.touch-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+/* Responsive Table Sticky First Column */
+.table-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  background-color: inherit;
 }
 
 /* Premium UI elements */
@@ -593,5 +657,105 @@
     padding: 0 !important;
     border: none !important;
     box-shadow: none !important;
+  }
+}
+
+/* ==========================================================================
+   Universal Multi-Device Responsive Media Queries & Accessibility
+   ========================================================================== */
+
+/* ── Media Query: Standard Tablets & Laptops (769px - 1024px) ─────────── */
+@media screen and (min-width: 769px) and (max-width: 1024px) {
+  .responsive-filter-bar {
+    flex-wrap: wrap !important;
+    gap: 0.75rem !important;
+  }
+
+  .responsive-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ── Media Query: Mobile & Small Tablets (<= 768px) ───────────────────── */
+@media screen and (max-width: 768px) {
+  /* Prevent horizontal layout breakouts on small devices */
+  html, body {
+    overflow-x: hidden;
+  }
+
+  /* Responsive table containers: horizontal scroll with momentum */
+  .table-responsive-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    margin-bottom: 1rem;
+    border-radius: 0.875rem;
+  }
+
+  /* Prevent tight buttons from crushing on mobile */
+  .btn-responsive-group {
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+
+  .btn-responsive-group > * {
+    width: 100% !important;
+  }
+
+  /* Modals bounded inside mobile viewport with safe padding */
+  [role="dialog"] {
+    max-width: calc(100vw - 1.5rem) !important;
+    margin: 0 auto !important;
+  }
+
+  /* Safe tap target padding */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* ── Media Query: Compact Mobile Devices (<= 480px) ──────────────────── */
+@media screen and (max-width: 480px) {
+  /* Compact headers and typography */
+  .responsive-heading {
+    font-size: 1.25rem !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Action bars stack vertically */
+  .action-bar-responsive {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.5rem !important;
+  }
+
+  /* Full width action triggers on phone screens */
+  .action-bar-responsive > button,
+  .action-bar-responsive > a,
+  .action-bar-responsive > div {
+    width: 100% !important;
+  }
+}
+
+/* ── Accessibility: Reduced Motion ───────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Pointer Fine / Touch Hover Gating ───────────────────────────────── */
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift {
+    transition: transform 180ms var(--ease-out), box-shadow 180ms ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-2px);
   }
 }

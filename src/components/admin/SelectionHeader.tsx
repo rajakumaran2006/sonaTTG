@@ -61,7 +61,7 @@ const SelectionHeader = ({ compact = false }: SelectionHeaderProps) => {
         ? "bg-[#070a14]/80 border-indigo-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.4)]"
         : "bg-white/80 border-indigo-200/60 shadow-[0_1px_12px_rgba(99,102,241,0.05)]"
     }`}>
-      <div className={`max-w-7xl mx-auto px-6 sm:px-8 flex items-center justify-between transition-all duration-200 ${
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between transition-all duration-200 ${
         compact ? "h-11 sm:h-12" : "h-14 sm:h-16"
       }`}>
         {/* Page Title */}

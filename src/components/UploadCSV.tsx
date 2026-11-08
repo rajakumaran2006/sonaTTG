@@ -20,8 +20,15 @@ import {
   Layers,
   CheckCircle2,
   X,
-  Info
+  Info,
+  FlaskConical,
+  ExternalLink,
+  Clock,
+  ArrowRight
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ImportLabScheduleModal } from "@/components/admin/ImportLabScheduleModal";
+import { downloadLabScheduleExcelTemplate } from "@/lib/labScheduleImportService";
 
 type FacultyRecord = {
   name: string;
@@ -289,11 +296,18 @@ const parseSheetWithHeaderDetection = (sheet: XLSX.WorkSheet): any[] => {
 };
 
 export default function UploadCSV() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>("odd_master");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [dragOver, setDragOver] = useState<boolean>(false);
   const [subjectSemesterType, setSubjectSemesterType] = useState<"odd" | "even">("odd");
   const [importSummary, setImportSummary] = useState<ImportSummaryStats | null>(null);
+
+  // Lab Schedule Import states
+  const [labModalOpen, setLabModalOpen] = useState<boolean>(false);
+  const [labModalFile, setLabModalFile] = useState<File | null>(null);
+  const [labModalSemesterType, setLabModalSemesterType] = useState<"odd" | "even">("even");
+  const [isDownloadingLabTemplate, setIsDownloadingLabTemplate] = useState<boolean>(false);
 
   // Helper to validate UUIDs
   const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
@@ -2400,6 +2414,22 @@ export default function UploadCSV() {
         const buffer = await file.arrayBuffer();
         const workbook = XLSX.read(buffer, { type: "array" });
 
+        // Detect if file is specifically a Lab Schedule allocation file
+        const isLabScheduleFile =
+          activeTab === "lab_schedules" ||
+          /lab[_\s-]*schedule|lab[_\s-]*alloc/i.test(file.name) ||
+          workbook.SheetNames.some((s) => /lab[_\s-]*schedule/i.test(s));
+
+        if (isLabScheduleFile) {
+          const isOdd = /odd/i.test(file.name) || workbook.SheetNames.some((s) => /odd/i.test(s));
+          const targetSem = isOdd ? "odd" : "even";
+          setLabModalSemesterType(targetSem);
+          setLabModalFile(file);
+          setLabModalOpen(true);
+          setIsLoading(false);
+          return;
+        }
+
         // Detect if file is specifically Even Semester
         const isExplicitlyEven =
           /even/i.test(file.name) ||
@@ -2467,6 +2497,22 @@ export default function UploadCSV() {
           const rows = results.data as any[];
           if (!rows || rows.length === 0) {
             toast.error("CSV file is empty.");
+            setIsLoading(false);
+            return;
+          }
+
+          // Check if file is Lab Schedule CSV
+          const isLabCsv =
+            activeTab === "lab_schedules" ||
+            /lab[_\s-]*schedule|lab[_\s-]*alloc/i.test(file.name) ||
+            rows.some((r) => r.lab_name || r["Lab Name"] || r.lab_code || r["Lab Code"]);
+
+          if (isLabCsv) {
+            const isOdd = /odd/i.test(file.name);
+            const targetSem = isOdd ? "odd" : "even";
+            setLabModalSemesterType(targetSem);
+            setLabModalFile(file);
+            setLabModalOpen(true);
             setIsLoading(false);
             return;
           }
@@ -2539,7 +2585,7 @@ export default function UploadCSV() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setImportSummary(null); }} className="w-full space-y-6">
-        <TabsList className="grid grid-cols-2 p-1.5 bg-muted/80 backdrop-blur-sm border border-border/60 rounded-2xl w-full max-w-md mx-auto shadow-sm">
+        <TabsList className="grid grid-cols-1 sm:grid-cols-3 p-1.5 bg-muted/80 backdrop-blur-sm border border-border/60 rounded-2xl w-full max-w-2xl mx-auto shadow-sm">
           <TabsTrigger value="odd_master" className="rounded-xl font-bold text-xs sm:text-sm py-2.5 flex items-center justify-center gap-2 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white data-[state=checked]:shadow-md transition-all">
             <Sparkles className="h-4 w-4" />
             <span>All-in-One (Odd)</span>
@@ -2547,6 +2593,10 @@ export default function UploadCSV() {
           <TabsTrigger value="even_master" className="rounded-xl font-bold text-xs sm:text-sm py-2.5 flex items-center justify-center gap-2 data-[state=checked]:bg-emerald-600 data-[state=checked]:text-white data-[state=checked]:shadow-md transition-all">
             <Layers className="h-4 w-4" />
             <span>All-in-One (Even)</span>
+          </TabsTrigger>
+          <TabsTrigger value="lab_schedules" className="rounded-xl font-bold text-xs sm:text-sm py-2.5 flex items-center justify-center gap-2 data-[state=checked]:bg-purple-600 data-[state=checked]:text-white data-[state=checked]:shadow-md transition-all">
+            <FlaskConical className="h-4 w-4" />
+            <span>Lab Schedules</span>
           </TabsTrigger>
         </TabsList>
 
@@ -2816,6 +2866,160 @@ export default function UploadCSV() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Tab 2: Lab Schedule Import */}
+        <TabsContent value="lab_schedules">
+          <Card className="border border-purple-500/30 shadow-md rounded-2xl bg-card overflow-hidden">
+            <CardHeader className="bg-gradient-to-r from-purple-500/10 via-indigo-500/5 to-transparent border-b border-border/40 pb-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-lg font-extrabold text-foreground flex items-center gap-2">
+                      <FlaskConical className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                      Laboratory Schedule Allocations Import
+                    </CardTitle>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-500/30">
+                      Multi-Period Blocks Supported
+                    </span>
+                  </div>
+                  <CardDescription className="text-xs text-muted-foreground mt-1">
+                    Pre-fills laboratory timetables for Odd or Even semester classes. Allocate blocks like <code className="font-mono font-bold text-foreground">P1-P4</code> or <code className="font-mono font-bold text-foreground">P5-P7</code> in a single row.
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  {/* Semester Toggle */}
+                  <div className="flex items-center bg-muted/80 p-0.5 rounded-lg border border-border/60">
+                    <button
+                      type="button"
+                      onClick={() => setLabModalSemesterType("odd")}
+                      className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
+                        labModalSemesterType === "odd"
+                          ? "bg-purple-600 text-white shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Odd Sem
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLabModalSemesterType("even")}
+                      className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
+                        labModalSemesterType === "even"
+                          ? "bg-purple-600 text-white shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Even Sem
+                    </button>
+                  </div>
+
+                  <Button
+                    onClick={async () => {
+                      setIsDownloadingLabTemplate(true);
+                      try {
+                        await downloadLabScheduleExcelTemplate(labModalSemesterType, "xlsx");
+                        toast.success(`Lab Allocation template downloaded (${labModalSemesterType.toUpperCase()} Sem)!`);
+                      } catch (e: any) {
+                        toast.error(e?.message || "Failed to download template.");
+                      } finally {
+                        setIsDownloadingLabTemplate(false);
+                      }
+                    }}
+                    disabled={isDownloadingLabTemplate}
+                    className="flex-1 sm:flex-initial flex items-center gap-1.5 h-8 text-xs font-bold rounded-lg bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
+                  >
+                    {isDownloadingLabTemplate ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    Excel Template (.xlsx)
+                  </Button>
+                  <Button
+                    onClick={async () => {
+                      try {
+                        await downloadLabScheduleExcelTemplate(labModalSemesterType, "csv");
+                        toast.success(`Lab Allocation CSV downloaded (${labModalSemesterType.toUpperCase()} Sem)!`);
+                      } catch (e: any) {
+                        toast.error(e?.message || "Failed to download CSV.");
+                      }
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 sm:flex-initial flex items-center gap-1.5 h-8 text-xs font-bold rounded-lg border-input hover:bg-muted"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    CSV
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-4">
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-xs text-purple-600 dark:text-purple-400">
+                    <Clock className="h-4 w-4" />
+                    <span>Period Block Ranges</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Supports ranges like <code className="font-mono font-bold text-purple-600 dark:text-purple-300">P1-P4</code> (morning) or <code className="font-mono font-bold text-purple-600 dark:text-purple-300">P5-P7</code> (afternoon). Automatically books each period slot in the lab.
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-xs text-indigo-600 dark:text-indigo-400">
+                    <FileSpreadsheet className="h-4 w-4" />
+                    <span>Pre-Filled References</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Downloaded Excel template includes <strong>Sheet 3 (Available Labs)</strong> and <strong>Sheet 4 (Available Lab Subjects)</strong> queried live from your database.
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-xs text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Automatic Collision Protection</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Validates against double-booking a lab room or assigning the same section to two different activities at the same time.
+                  </p>
+                </div>
+              </div>
+
+              {/* Column specifications */}
+              <div className="p-4 rounded-xl border border-border/50 bg-muted/10 space-y-2">
+                <span className="text-xs font-bold text-foreground block">Required Columns & Format:</span>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <code className="px-2 py-1 rounded bg-background border border-border text-[11px] font-mono font-bold text-purple-600 dark:text-purple-400">Lab Name / Code</code>
+                  <code className="px-2 py-1 rounded bg-background border border-border text-[11px] font-mono font-bold text-indigo-600 dark:text-indigo-400">Day (Monday-Saturday)</code>
+                  <code className="px-2 py-1 rounded bg-background border border-border text-[11px] font-mono font-bold text-indigo-600 dark:text-indigo-400">Period (e.g. P1-P4, P5-P7)</code>
+                  <code className="px-2 py-1 rounded bg-background border border-border text-[11px] font-mono font-bold">Department (e.g. AIDS, IT)</code>
+                  <code className="px-2 py-1 rounded bg-background border border-border text-[11px] font-mono font-bold">Year (II, III, IV)</code>
+                  <code className="px-2 py-1 rounded bg-background border border-border text-[11px] font-mono font-bold">Section (A, B, C)</code>
+                  <code className="px-2 py-1 rounded bg-background border border-border text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400">Subject Name / Code</code>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                <Button
+                  onClick={() => setLabModalOpen(true)}
+                  className="w-full sm:w-auto h-10 px-5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold flex items-center justify-center gap-2 shadow-md shadow-purple-500/20"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>Launch Lab Schedule Importer</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={() => navigate("/lab")}
+                  className="w-full sm:w-auto h-10 px-4 rounded-xl border-border hover:bg-muted font-semibold text-xs flex items-center justify-center gap-1.5"
+                >
+                  <span>Go to Lab Allocation Grid</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       {/* Drag & Drop Upload Zone */}
@@ -2844,17 +3048,41 @@ export default function UploadCSV() {
               <Upload className="h-8 w-8 text-indigo-600 dark:text-muted-foreground" />
             </div>
             <p className="font-bold text-foreground">
-              Drag & drop your Excel (<code>.xlsx</code>) or CSV file here, or{" "}
+              {activeTab === "lab_schedules" ? (
+                <>
+                  Drag & drop your Lab Schedule Excel (<code>.xlsx</code>) or CSV file here, or{" "}
+                </>
+              ) : (
+                <>
+                  Drag & drop your Excel (<code>.xlsx</code>) or CSV file here, or{" "}
+                </>
+              )}
               <span className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 underline underline-offset-4 font-extrabold">
                 browse
               </span>
             </p>
             <p className="text-xs text-muted-foreground">
-              Supports <code>.xlsx</code>, <code>.xls</code>, and <code>.csv</code>. Maximum size 10MB.
+              {activeTab === "lab_schedules"
+                ? "Pre-fill lab rooms, days, periods (P1-P4), classes, and subjects. Maximum size 10MB."
+                : "Supports .xlsx, .xls, and .csv. Maximum size 10MB."}
             </p>
           </div>
         )}
       </div>
+
+      {/* Lab Schedule Import Modal */}
+      <ImportLabScheduleModal
+        open={labModalOpen}
+        onClose={() => {
+          setLabModalOpen(false);
+          setLabModalFile(null);
+        }}
+        semesterType={labModalSemesterType}
+        initialFile={labModalFile}
+        onSuccess={() => {
+          toast.success("Lab schedules imported successfully!");
+        }}
+      />
     </div>
   );
 }

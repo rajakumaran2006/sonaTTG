@@ -214,7 +214,7 @@ const AdminNavbar = () => {
               end={item.href === "/admin"}
               onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) =>
-                `group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 w-full relative ${
+                `group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 active:scale-[0.98] w-full relative ${
                   isActive
                     ? (isDark
                         ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 shadow-[0_0_12px_-2px_rgba(99,102,241,0.22)]'
@@ -260,7 +260,7 @@ const AdminNavbar = () => {
       }`}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all ${
+            <button className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all active:scale-[0.98] ${
               isDark
                 ? 'hover:bg-[#0f1527] text-white border border-transparent hover:border-indigo-500/20'
                 : 'hover:bg-white text-slate-800 border border-transparent hover:border-indigo-200/80 hover:shadow-sm'

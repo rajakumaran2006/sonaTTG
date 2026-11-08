@@ -376,7 +376,7 @@ const Index = () => {
         <SelectionHeader compact />
 
         {/* Content container — naturally aligned and balanced for single-screen view */}
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 py-5 sm:py-6 space-y-5 sm:space-y-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 sm:space-y-6">
 
           {/* Stats Row */}
           <div className="grid gap-4 sm:gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
@@ -397,7 +397,7 @@ const Index = () => {
                       <Icon className="h-4.5 w-4.5" />
                     </div>
                   </div>
-                  <div className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${textPrimary} mt-2 mb-1 transition-opacity duration-200 ${statsLoading ? 'opacity-30' : 'opacity-100'}`}>
+                  <div className={`text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums ${textPrimary} mt-2 mb-1 transition-opacity duration-200 ${statsLoading ? 'opacity-30' : 'opacity-100'}`}>
                     {statsLoading ? '—' : card.value}
                   </div>
                   <p className={`text-xs font-semibold ${isDark ? textMuted : 'text-indigo-700/80'} truncate`}>

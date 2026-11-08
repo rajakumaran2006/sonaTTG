@@ -13,7 +13,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminNavbar from "@/components/navbar/AdminNavbar";
 import SelectionHeader from "@/components/admin/SelectionHeader";
-import { Plus, Trash2, Edit, Calendar, Settings, Eye, LayoutGrid, List, Download, FlaskConical, ChevronLeft, AlertTriangle, Loader2 } from "lucide-react";
+import { Plus, Trash2, Edit, Calendar, Settings, Eye, LayoutGrid, List, Download, FlaskConical, ChevronLeft, AlertTriangle, Loader2, FileSpreadsheet, Upload } from "lucide-react";
+import { ImportLabScheduleModal } from "@/components/admin/ImportLabScheduleModal";
+import { downloadLabScheduleExcelTemplate } from "@/lib/labScheduleImportService";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -263,6 +265,10 @@ const Lab = () => {
   const [isDeleteAllOpen, setIsDeleteAllOpen] = useState(false);
   const [deleteAllScope, setDeleteAllScope] = useState<'current' | 'both'>('current');
   const [isDeletingAll, setIsDeletingAll] = useState(false);
+
+  // Import Lab Schedule modal & template download states
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
 
   // Max 3 sections: A, B, C
   const ALL_SECTIONS = ['A', 'B', 'C'];
@@ -1471,13 +1477,13 @@ const Lab = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 w-full sm:w-auto flex-wrap sm:flex-nowrap">
+                  <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto justify-start sm:justify-end">
                     {/* SEMESTER TOGGLE (ODD / EVEN) */}
                     <div className="flex items-center gap-1.5 p-1 rounded-xl border bg-muted/40 shadow-sm shrink-0">
                       <button
                         type="button"
                         onClick={() => setSemesterType("odd")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.98] ${
                           semesterType === "odd"
                             ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/30"
                             : isDark ? "text-slate-400 hover:text-white" : "text-slate-600 hover:text-slate-900"
@@ -1488,7 +1494,7 @@ const Lab = () => {
                       <button
                         type="button"
                         onClick={() => setSemesterType("even")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-[0.98] ${
                           semesterType === "even"
                             ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/30"
                             : isDark ? "text-slate-400 hover:text-white" : "text-slate-600 hover:text-slate-900"
@@ -1499,7 +1505,7 @@ const Lab = () => {
                     </div>
 
                     {/* LAB DROPDOWN SELECTOR */}
-                    <div className="flex items-center gap-2 flex-1 sm:flex-initial">
+                    <div className="flex items-center gap-2 flex-1 sm:flex-initial min-w-[200px]">
                       <Label className="text-xs font-bold shrink-0 hidden md:block text-muted-foreground">Select Lab:</Label>
                       <Select
                         value={selectedLabForSchedule?.id || ""}
@@ -1510,7 +1516,7 @@ const Lab = () => {
                           }
                         }}
                       >
-                        <SelectTrigger className="h-10 min-w-[260px] md:min-w-[320px] rounded-xl font-bold text-xs bg-background border-2 border-indigo-500/40 text-foreground shadow-sm">
+                        <SelectTrigger className="h-10 w-full sm:min-w-[240px] md:min-w-[280px] rounded-xl font-bold text-xs bg-background border-2 border-indigo-500/40 text-foreground shadow-sm">
                           <SelectValue placeholder="Choose a Laboratory..." />
                         </SelectTrigger>
                         <SelectContent className="max-h-[320px]">
@@ -1522,6 +1528,45 @@ const Lab = () => {
                         </SelectContent>
                       </Select>
                     </div>
+
+                    {/* DOWNLOAD EXCEL TEMPLATE BUTTON */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isDownloadingTemplate}
+                      onClick={async () => {
+                        setIsDownloadingTemplate(true);
+                        try {
+                          await downloadLabScheduleExcelTemplate(semesterType, 'xlsx');
+                          toast.success(`Lab Allocation template downloaded (${semesterType.toUpperCase()} Sem)!`);
+                        } catch (e: any) {
+                          console.error("Error downloading template:", e);
+                          toast.error(e?.message || "Failed to download template.");
+                        } finally {
+                          setIsDownloadingTemplate(false);
+                        }
+                      }}
+                      className="h-10 px-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/70 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all font-semibold flex items-center gap-2 shrink-0 shadow-sm"
+                      title="Download Excel template pre-filled with available labs, departments, and lab subjects"
+                    >
+                      {isDownloadingTemplate ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                      ) : (
+                        <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      )}
+                      <span>Excel Template</span>
+                    </Button>
+
+                    {/* IMPORT LAB SCHEDULE BUTTON */}
+                    <Button
+                      size="sm"
+                      onClick={() => setImportModalOpen(true)}
+                      className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition-all font-bold flex items-center gap-2 shrink-0 shadow-md shadow-indigo-500/20"
+                      title="Bulk import lab allocations from an Excel (.xlsx) or CSV file"
+                    >
+                      <Upload className="h-4 w-4" />
+                      <span>Import Excel</span>
+                    </Button>
 
                     {selectedLabForSchedule && (
                       <Button
@@ -1587,11 +1632,13 @@ const Lab = () => {
                     </div>
 
                     {/* Schedule Table Grid */}
-                    <div className="border rounded-xl overflow-hidden bg-card shadow-sm">
-                      <Table>
+                    <div className="border rounded-2xl overflow-x-auto bg-card shadow-sm touch-scroll">
+                      <Table className="min-w-[850px] w-full">
                         <TableHeader>
                           <TableRow className="bg-muted/60">
-                            <TableHead className="w-24 font-bold text-center border-r">Day / Period</TableHead>
+                            <TableHead className="w-28 font-bold text-center border-r sticky left-0 z-20 bg-muted/90 backdrop-blur-sm shadow-[2px_0_6px_-2px_rgba(0,0,0,0.1)]">
+                              Day / Period
+                            </TableHead>
                             {periods.map((period) => (
                               <TableHead key={period.id} className="text-center border-r min-w-[110px]">
                                 <div className="space-y-1">
@@ -1611,8 +1658,8 @@ const Lab = () => {
                             { name: 'Friday', value: 5 },
                             { name: 'Saturday', value: 6 }
                           ].map((day) => (
-                            <TableRow key={day.name} className="hover:bg-muted/20">
-                              <TableCell className="font-bold text-center border-r bg-muted/30">
+                            <TableRow key={day.name} className="hover:bg-muted/20 transition-colors">
+                              <TableCell className="font-bold text-center border-r bg-muted/40 sticky left-0 z-10 backdrop-blur-xs shadow-[2px_0_6px_-2px_rgba(0,0,0,0.06)]">
                                 {day.name}
                               </TableCell>
                               {periods.map((period) => {
@@ -2177,6 +2224,16 @@ const Lab = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* BULK IMPORT LAB SCHEDULE EXCEL MODAL */}
+      <ImportLabScheduleModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        semesterType={semesterType}
+        onSuccess={() => {
+          loadLabSchedules();
+        }}
+      />
     </div>
   );
 };
