@@ -317,7 +317,7 @@ export async function downloadLabScheduleExcelTemplate(
   });
   const labRefWs = XLSX.utils.json_to_sheet(labRefRows);
   labRefWs["!cols"] = [{ wch: 34 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 30 }];
-  XLSX.utils.book_append_sheet(wb, labRefWs, "Available Labs Reference");
+  XLSX.utils.book_append_sheet(wb, labRefWs, "Available Labs");
 
   // Sheet 4: Available Lab Subjects Reference
   const subjRefRows = allLabSubjects.map((s: any) => ({
@@ -330,7 +330,7 @@ export async function downloadLabScheduleExcelTemplate(
   }));
   const subjRefWs = XLSX.utils.json_to_sheet(subjRefRows);
   subjRefWs["!cols"] = [{ wch: 14 }, { wch: 8 }, { wch: 14 }, { wch: 40 }, { wch: 10 }, { wch: 14 }];
-  XLSX.utils.book_append_sheet(wb, subjRefWs, "Available Lab Subjects Reference");
+  XLSX.utils.book_append_sheet(wb, subjRefWs, "Available Lab Subjects");
 
   XLSX.writeFile(wb, `Lab_Schedule_Allocation_Template_${semesterType.toUpperCase()}.xlsx`);
 }
@@ -352,7 +352,10 @@ export async function parseAndValidateLabScheduleFile(
 }> {
   // 1. Read workbook
   const wb = XLSX.read(fileBuffer, { type: 'array' });
-  const sheetName = wb.SheetNames.find(n => !n.toLowerCase().includes('guide') && !n.toLowerCase().includes('reference')) || wb.SheetNames[0];
+  const sheetName = wb.SheetNames.find(n => {
+    const lower = n.toLowerCase();
+    return !lower.includes('guide') && !lower.includes('reference') && !lower.includes('instruction') && !lower.includes('available');
+  }) || wb.SheetNames[0];
   const sheet = wb.Sheets[sheetName];
   if (!sheet) {
     throw new Error("No readable worksheet found in uploaded file.");

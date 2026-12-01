@@ -574,6 +574,12 @@ export async function solveGlobalTimetable(
     return 7;
   };
 
+  // Stochastic tie-breaker weights to guarantee new, varied valid generations on every run
+  const randomUnitWeights = new Map<string, number>();
+  for (const u of model.teachingUnits) {
+    randomUnitWeights.set(u.id, Math.random());
+  }
+
   // 3. Prioritize Teaching Units:
   const sortedUnits = [...model.teachingUnits].sort((a, b) => {
     // 0. Strict user priority order: Labs (1) -> Multi-Fac (2) -> Special (3) -> SSA (4) -> Shared Fac (5) -> Single Theory (6) -> Projects (7)
@@ -587,6 +593,9 @@ export async function solveGlobalTimetable(
     // Within Priority 1 (Labs): duration descending (4 -> 3 -> 2 -> 1)
     if (pA === 1) {
       if (a.classKey !== b.classKey) return a.classKey.localeCompare(b.classKey);
+      const wA = randomUnitWeights.get(a.id) ?? 0;
+      const wB = randomUnitWeights.get(b.id) ?? 0;
+      if (wA !== wB) return wA - wB;
       return a.id.localeCompare(b.id);
     }
 
@@ -596,12 +605,18 @@ export async function solveGlobalTimetable(
       const facCountB = 1 + (b.secondaryFacultyIds?.length || 0);
       if (facCountA !== facCountB) return facCountB - facCountA;
       if (a.classKey !== b.classKey) return a.classKey.localeCompare(b.classKey);
+      const wA = randomUnitWeights.get(a.id) ?? 0;
+      const wB = randomUnitWeights.get(b.id) ?? 0;
+      if (wA !== wB) return wA - wB;
       return a.id.localeCompare(b.id);
     }
 
     // Within Priority 3 (Special theory hours):
     if (pA === 3) {
       if (a.classKey !== b.classKey) return a.classKey.localeCompare(b.classKey);
+      const wA = randomUnitWeights.get(a.id) ?? 0;
+      const wB = randomUnitWeights.get(b.id) ?? 0;
+      if (wA !== wB) return wA - wB;
       return a.id.localeCompare(b.id);
     }
 
@@ -611,6 +626,9 @@ export async function solveGlobalTimetable(
       const bIsSsa5th = b.tags?.includes('ssa_5th_hour') ? 1 : 0;
       if (aIsSsa5th !== bIsSsa5th) return bIsSsa5th - aIsSsa5th;
       if (a.classKey !== b.classKey) return a.classKey.localeCompare(b.classKey);
+      const wA = randomUnitWeights.get(a.id) ?? 0;
+      const wB = randomUnitWeights.get(b.id) ?? 0;
+      if (wA !== wB) return wA - wB;
       return a.id.localeCompare(b.id);
     }
 
@@ -630,6 +648,9 @@ export async function solveGlobalTimetable(
         return facA.localeCompare(facB);
       }
       if (a.classKey !== b.classKey) return a.classKey.localeCompare(b.classKey);
+      const wA = randomUnitWeights.get(a.id) ?? 0;
+      const wB = randomUnitWeights.get(b.id) ?? 0;
+      if (wA !== wB) return wA - wB;
       return a.id.localeCompare(b.id);
     }
 
@@ -643,10 +664,16 @@ export async function solveGlobalTimetable(
       const aDomain = unitInitialDomainSize.get(a.id) ?? 42;
       const bDomain = unitInitialDomainSize.get(b.id) ?? 42;
       if (aDomain !== bDomain) return aDomain - bDomain;
+      const wA = randomUnitWeights.get(a.id) ?? 0;
+      const wB = randomUnitWeights.get(b.id) ?? 0;
+      if (wA !== wB) return wA - wB;
       return a.id.localeCompare(b.id);
     }
 
     if (a.classKey !== b.classKey) return a.classKey.localeCompare(b.classKey);
+    const wA = randomUnitWeights.get(a.id) ?? 0;
+    const wB = randomUnitWeights.get(b.id) ?? 0;
+    if (wA !== wB) return wA - wB;
     return a.id.localeCompare(b.id);
   });
 
@@ -1212,6 +1239,10 @@ export async function solveGlobalTimetable(
       for (const p of candidatePeriods) {
         if (canPlaceUnitAt(unit, d, p)) {
           let score = scoreCandidateSlot(unit, d, p);
+          // Stochastic exploration: subtle jitter (0..6) breaks ties between equally valid slots
+          // ensuring each generation run explores varied, fresh conflict-free schedules
+          const stochasticJitter = Math.random() * 6;
+          score += stochasticJitter;
           if (currentRestart > 0) {
             // Significant pseudo-random jitter on restart to explore different branches
             const noise = ((pseudoHash(`${unit.id}:${d}:${p}:${currentRestart}`) % 1000) / 10); // 0 to 100
@@ -1230,7 +1261,12 @@ export async function solveGlobalTimetable(
     if (/project/i.test(unit.subjectName)) {
       candidates.sort((a, b) => (a.d * PERIODS_PER_DAY + a.p) - (b.d * PERIODS_PER_DAY + b.p));
     } else {
-      candidates.sort((a, b) => a.score - b.score);
+      candidates.sort((a, b) => {
+        if (Math.abs(a.score - b.score) < 0.1) {
+          return Math.random() - 0.5;
+        }
+        return a.score - b.score;
+      });
     }
 
     for (const cand of candidates) {

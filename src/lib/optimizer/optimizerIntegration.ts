@@ -169,23 +169,91 @@ export async function buildModelFromSelections(
         } as Subject);
       }
 
-      // Group parallel electives if multiple exist without specific section election
+      // Determine elective mode from localStorage or explicit settings
+      let storedPeMode: 'parallel' | 'separate' | null = null;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          storedPeMode =
+            (localStorage.getItem(`pe_mode:${c.departmentId}:${c.year}`) as any) ||
+            (localStorage.getItem(`pe_mode:${c.departmentName}:${c.year}`) as any) ||
+            (localStorage.getItem(`pe_mode_${c.departmentId}_${c.year}`) as any) ||
+            (localStorage.getItem(`pe_mode_${c.departmentName}_${c.year}`) as any) ||
+            (localStorage.getItem(`elective_mode:${c.departmentId}:${c.year}`) as any) ||
+            (localStorage.getItem(`elective_mode:${c.departmentName}:${c.year}`) as any) ||
+            null;
+        }
+      } catch (_) {}
+
+      // Group parallel electives ONLY if:
+      // 1. storedPeMode !== 'separate'
+      // 2. Either they explicitly share a PE group tag/name (e.g. PE_Group_9243, PE1)
+      //    OR storedPeMode === 'parallel'
       const peSubjs = baseSubjs.filter(s => s.type === 'elective');
       const nonPeSubjs = baseSubjs.filter(s => s.type !== 'elective');
-      if (peSubjs.length > 1) {
-        const sorted = [...peSubjs].sort((a, b) => a.name.localeCompare(b.name));
-        const combinedId = sorted.map(s => s.id).join('_');
-        const combinedName = sorted.map(s => s.name.replace(/^Elective\s*-\s*/i, '')).join(' / ');
-        const maxPeHours = Math.max(...peSubjs.map(s => s.hoursPerWeek || 4));
-        nonPeSubjs.push({
-          id: combinedId,
-          name: `Elective: ${combinedName}`,
-          hoursPerWeek: maxPeHours,
-          type: 'elective',
-          tags: Array.from(new Set(sorted.flatMap(s => s.tags || []))),
-          credits: sorted[0].credits,
-          abbreviation: 'PE',
-        } as Subject);
+
+      if (peSubjs.length > 1 && storedPeMode !== 'separate') {
+        // Group electives by their explicit PE group tag/name
+        const peGroups = new Map<string, Subject[]>();
+        const untaggedPes: Subject[] = [];
+
+        peSubjs.forEach(s => {
+          const groupTag = (s.tags || []).find((t: string) =>
+            /pe_group_\d+/i.test(t) ||
+            /^pe\d+/i.test(t) ||
+            /^(pe\s*\d+|elective\s*\d+|professional\s*elective\s*\d+|pe_group_\d+)$/i.test(t.trim())
+          ) || s.elective_group_name;
+
+          if (groupTag && groupTag.trim()) {
+            const key = groupTag.trim().toUpperCase();
+            if (!peGroups.has(key)) peGroups.set(key, []);
+            peGroups.get(key)!.push(s);
+          } else {
+            untaggedPes.push(s);
+          }
+        });
+
+        // For electives that explicitly share a group tag (e.g. IT's PE_Group_9243), combine into parallel block:
+        peGroups.forEach((groupMembers) => {
+          if (groupMembers.length > 1) {
+            const sorted = [...groupMembers].sort((a, b) => a.name.localeCompare(b.name));
+            const combinedId = sorted.map(s => s.id).join('_');
+            const combinedName = sorted.map(s => s.name.replace(/^Elective\s*-\s*/i, '')).join(' / ');
+            const maxPeHours = Math.max(...sorted.map(s => s.hoursPerWeek || 4));
+            nonPeSubjs.push({
+              id: combinedId,
+              name: `Elective: ${combinedName}`,
+              hoursPerWeek: maxPeHours,
+              type: 'elective',
+              tags: Array.from(new Set(sorted.flatMap(s => s.tags || []))),
+              credits: sorted[0].credits,
+              abbreviation: 'PE',
+            } as Subject);
+          } else {
+            nonPeSubjs.push(...groupMembers);
+          }
+        });
+
+        // For untagged electives:
+        // Only combine if storedPeMode === 'parallel'. Otherwise, keep them separate (e.g. AIDS electives where each gets its own hours)!
+        if (storedPeMode === 'parallel' && untaggedPes.length > 1) {
+          const sorted = [...untaggedPes].sort((a, b) => a.name.localeCompare(b.name));
+          const combinedId = sorted.map(s => s.id).join('_');
+          const combinedName = sorted.map(s => s.name.replace(/^Elective\s*-\s*/i, '')).join(' / ');
+          const maxPeHours = Math.max(...untaggedPes.map(s => s.hoursPerWeek || 4));
+          nonPeSubjs.push({
+            id: combinedId,
+            name: `Elective: ${combinedName}`,
+            hoursPerWeek: maxPeHours,
+            type: 'elective',
+            tags: Array.from(new Set(sorted.flatMap(s => s.tags || []))),
+            credits: sorted[0].credits,
+            abbreviation: 'PE',
+          } as Subject);
+        } else {
+          // Keep separate: each elective gets its own separate hours!
+          nonPeSubjs.push(...untaggedPes);
+        }
+
         yearSubjects = nonPeSubjs;
       } else {
         yearSubjects = baseSubjs;

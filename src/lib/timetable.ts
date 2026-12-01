@@ -399,20 +399,34 @@ export function isCellMatchingSubject(cell: string | null | undefined, subject: 
     return true;
   }
 
-  // 2c. Soft Skills & Aptitude matching (including sub-split: SSA-I(A), SSA-II(A), SSA-II(V), SSA-II(S), etc.)
-  const isSsaSubj = isSSA(subject) || /soft\s*skills?|aptitude|verbal/i.test(subject.name) || (subject.tags || []).some(t => /\bSSA\b|soft\s*skill|aptitude|verbal/i.test(t));
-  if (isSsaSubj) {
-    if (/^SSA[\s\-_]*(I{1,3}|IV|VI?|[1-4])?\s*(\([AVS]{1,2}\))?$/i.test(c) || /^SSA\b/i.test(c) || /soft\s*skills?|aptitude|verbal/i.test(c)) {
-      if (subject.hoursPerWeek >= 4) {
-        return true;
-      }
-      const subLetterMatch = subject.name.match(/\(([AVS]{1,2})\)/i) || subject.abbreviation?.match(/\(([AVS]{1,2})\)/i);
-      if (subLetterMatch) {
-        const cellLetterMatch = c.match(/\(([AVS]{1,2})\)/i);
-        return cellLetterMatch ? subLetterMatch[1].toUpperCase() === cellLetterMatch[1].toUpperCase() : true;
-      }
+  // 2c. Soft Skills, Aptitude & Verbal matching (including sub-split: SSA-I(A), SSA-II(A), SSA-II(V), SSA-II(S), etc.)
+  const isSoftSkillSubj = /soft\s*skills?/i.test(subject.name);
+  const isAptitudeSubj = /aptitude/i.test(subject.name);
+  const isVerbalSubj = /verbal/i.test(subject.name);
+
+  if (isSoftSkillSubj || isAptitudeSubj || isVerbalSubj) {
+    const cellIsSoftSkill = /soft\s*skills?|\bSS\b|\bSSA\b.*\(SS\)|\bSSA\b.*\(S\)/i.test(c);
+    const cellIsAptitude = /aptitude|\bAP\b|\bSSA\b.*\(AP\)|\bSSA\b.*\(A\)/i.test(c);
+    const cellIsVerbal = /verbal|\bVER\b|\bSSA\b.*\(V\)/i.test(c);
+
+    // If cell specifically designates one of the sub-components:
+    if (isSoftSkillSubj && cellIsSoftSkill && !cellIsAptitude && !cellIsVerbal) return true;
+    if (isAptitudeSubj && cellIsAptitude && !cellIsSoftSkill && !cellIsVerbal) return true;
+    if (isVerbalSubj && cellIsVerbal && !cellIsSoftSkill && !cellIsAptitude) return true;
+
+    // Sub-letter in parenthesis matching (e.g. (A) vs (A), (S) vs (S), (V) vs (V))
+    const subLetterMatch = subject.name.match(/\(([AVS]{1,2})\)/i) || subject.abbreviation?.match(/\(([AVS]{1,2})\)/i);
+    const cellLetterMatch = c.match(/\(([AVS]{1,2})\)/i);
+    if (subLetterMatch && cellLetterMatch) {
+      return subLetterMatch[1].toUpperCase() === cellLetterMatch[1].toUpperCase();
+    }
+
+    // Combined block matching: if subject has >= 4h (entire SSA block) and cell is generic SSA
+    if (subject.hoursPerWeek >= 4 && (/^SSA[\s\-_]*(I{1,3}|IV|VI?|[1-4])?$/i.test(c) || /^SSA\b/i.test(c))) {
       return true;
     }
+
+    return false;
   }
 
   // 2d. Project matching
@@ -826,8 +840,8 @@ export function countSubjectHoursInGrid(
     for (let p = 0; p < PERIODS; p++) {
       const cell = grid[d]?.[p];
       if (cell && isCellMatchingSubject(cell, subject)) {
-        // If subject is curriculum Library, Saturday slot (d=5) is Saturday Special Hour, NOT this weekday curriculum subject
-        if (/library/i.test(subject.name) && d === 5) {
+        // If subject is curriculum Library, Seminar, or Counselling, Saturday slot (d=5) is Saturday Special Hour, NOT this weekday curriculum subject
+        if (/library|seminar|counsel/i.test(subject.name) && d === 5) {
           continue;
         }
         count++;
@@ -841,16 +855,11 @@ export function isYear4EvenStaticTimetable(grid: (string | null)[][]): boolean {
   if (!grid || grid.length < 6) return false;
   const sat = grid[5];
   if (!sat || sat.length < 7) return false;
-  const satSpecial =
-    /seminar|sem/i.test(sat[2] || '') &&
-    /seminar|sem/i.test(sat[3] || '') &&
-    /library|lib/i.test(sat[4] || '') &&
-    /counsel/i.test(sat[5] || '') &&
-    /counsel/i.test(sat[6] || '');
-  if (!satSpecial) return false;
+  const satSpecialCount = [2, 3, 4, 5, 6].filter(p => /seminar|sem|library|lib|counsel/i.test(sat[p] || '')).length;
+  if (satSpecialCount < 4) return false;
 
   let projCount = 0;
-  for (let d = 0; d < 5; d++) {
+  for (let d = 0; d < 6; d++) {
     for (let p = 0; p < PERIODS; p++) {
       if (/project/i.test(grid[d]?.[p] || '')) projCount++;
     }
@@ -913,7 +922,7 @@ export function verifySubjectHours(
 
   for (const subj of subjects) {
     const isLibraryOrSelfStudy = /^(library|self[- ]?study)$/i.test(subj.name.trim()) || subj.code === 'LIB';
-    const isParallelElective = subj.type === 'elective';
+    const isParallelElective = subj.type === 'elective' || subj.type === 'open elective' || (subj.tags || []).includes('open_elective');
     const genCount = countSubjectHoursInGrid(grid, subj);
     const diff = genCount - subj.hoursPerWeek;
     // For library/self-study, filler periods to complete 42 slots may be present (genCount >= hoursPerWeek satisfies requirement)

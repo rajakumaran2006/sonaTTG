@@ -674,10 +674,13 @@ export function buildGlobalSchedulingModel(input: ModelInputData): GlobalSchedul
       const satCcSlots: TimeSlot[] = [];
 
       for (let p = 2; p < PERIODS_PER_DAY; p++) {
-        const periodNum = p + 1;
         const matchingSp = spConfigs.find(sp => {
           const satP = Array.isArray(sp.saturday_periods) ? sp.saturday_periods : [];
-          return satP.includes(p) || satP.includes(periodNum) || satP.includes(50 + p) || satP.includes(50 + periodNum);
+          const normalizedPeriods = satP.map((val: any) => {
+            const num = typeof val === 'number' ? val : parseInt(val, 10);
+            return (num > 10 ? (num % 10) : num) - 1;
+          });
+          return normalizedPeriods.includes(p);
         });
 
         const slotTitle = matchingSp?.special_type
